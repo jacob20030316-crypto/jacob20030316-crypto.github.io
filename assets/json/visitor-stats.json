@@ -1,5 +1,18 @@
 {
- "updated": "2026-12-02T06:45+00:00",
+ "updated": "2026-12-02T06:53+00:00",
  "since": "2026-12-02",
- "countries": []
+ "countries": [
+  {
+   "code": "US",
+   "name": "United States",
+   "count": 2,
+   "regions": [
+    {
+     "id": null,
+     "name": "Florida",
+     "count": 2
+    }
+   ]
+  }
+ ]
 }
