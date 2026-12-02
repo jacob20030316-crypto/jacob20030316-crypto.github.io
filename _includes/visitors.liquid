@@ -3,7 +3,9 @@
   - Each browser is counted once per day (key "day-YYYY-MM-DD", Champaign time)
     and once ever (key "total-visitors"). Only the live domain is counted.
   - The eye button in the navbar opens a panel with the total, today's count,
-    and the last 30 days. Finished days are cached in localStorage, and the
+    the last 30 days, and visitor locations. Locations come from GoatCounter
+    (jacobwebsite.goatcounter.com): .github/workflows/visitor-stats.yml
+    writes them hourly to /assets/json/visitor-stats.json. Finished days are cached in localStorage, and the
     first load is split into two batches to stay under Abacus's limit of
     30 requests per 10 seconds per IP.
 {% endcomment %}
@@ -81,6 +83,7 @@
         '</div>' +
         '<div class="vp-chart" aria-hidden="true"></div>' +
         '<div class="vp-axis"><span></span><span class="vp-hover">Last 30 days</span><span>Today</span></div>' +
+        '<div class="vp-geo"><div class="vp-geo-head">Where visitors are from</div><ul class="vp-geo-list"><li class="vp-geo-empty">Loading…</li></ul><div class="vp-geo-note"></div></div>' +
         '</div>';
       document.body.appendChild(box);
       box.addEventListener('click', function (e) {
@@ -186,8 +189,55 @@
         });
     }
 
+    // ---- Visitor locations (GoatCounter, refreshed hourly into visitor-stats.json) ----
+    function flag(code) {
+      if (!/^[A-Z]{2}$/.test(code)) return '🌐';
+      return String.fromCodePoint(0x1f1e6 + code.charCodeAt(0) - 65, 0x1f1e6 + code.charCodeAt(1) - 65);
+    }
+    function esc(t) {
+      return String(t).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+    var geoLoaded = false;
+    function loadGeo() {
+      if (geoLoaded) return;
+      geoLoaded = true;
+      var list = box.querySelector('.vp-geo-list'), note = box.querySelector('.vp-geo-note');
+      fetch('{{ "/assets/json/visitor-stats.json" | relative_url }}?t=' + Date.now())
+        .then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.json();
+        })
+        .then(function (d) {
+          var rows = (d.countries || []).slice(0, 6);
+          if (!rows.length) {
+            list.innerHTML = '<li class="vp-geo-empty">No location data yet</li>';
+          } else {
+            var max = Math.max.apply(null, rows.map(function (c) { return c.count; })) || 1;
+            list.innerHTML = rows
+              .map(function (c) {
+                var regions = (c.regions || []).slice(0, 3).map(function (r) { return esc(r.name) + ' ' + r.count; }).join(' · ');
+                return (
+                  '<li><span class="vp-flag">' + flag(c.code) + '</span><span class="vp-geo-name">' + esc(c.name) +
+                  (regions ? '<small>' + regions + '</small>' : '') + '</span>' +
+                  '<span class="vp-geo-bar"><i style="width:' + Math.max(6, (c.count / max) * 100) + '%"></i></span>' +
+                  '<span class="vp-geo-count">' + c.count + '</span></li>'
+                );
+              })
+              .join('');
+          }
+          var since = new Date(d.since + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+          note.textContent = 'Since ' + since + ' · updated hourly';
+        })
+        .catch(function () {
+          list.innerHTML = '<li class="vp-geo-empty">No location data yet</li>';
+        });
+    }
+
     function open() {
       if (!built) build();
+      loadGeo();
       box.classList.add('open');
       document.documentElement.style.overflow = 'hidden';
       load();
@@ -205,3 +255,4 @@
     });
   })();
 </script>
+<script data-goatcounter="https://jacobwebsite.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
