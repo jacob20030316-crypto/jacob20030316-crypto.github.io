@@ -1070,9 +1070,9 @@ html[data-theme="dark"] .visitor-panel .vp-map img {
 }
 
 .visitor-panel .vp-dot {
-  fill: rgba(63, 125, 166, 0.45);
+  fill: rgba(63, 125, 166, 0.55);
   stroke: #3f7da6;
-  stroke-width: 2;
+  stroke-width: 1.4;
   cursor: default;
   transition: fill 0.2s ease;
 }
