@@ -1,12 +1,12 @@
 name: Update visitor locations
 
-# Every hour, read visitor locations from GoatCounter (with the GOATCOUNTER_TOKEN
+# Every 30 minutes, read visitor locations from GoatCounter (with the GOATCOUNTER_TOKEN
 # secret) and publish them as assets/json/visitor-stats.json on the gh-pages
 # branch, where the navbar eye panel reads them. The token never reaches the site.
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions:
