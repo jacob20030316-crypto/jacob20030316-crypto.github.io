@@ -54,9 +54,9 @@ jobs:
               entry = {"code": code, "name": row.get("name") or "Unknown", "count": row.get("count", 0), "regions": []}
               if code:
                   try:
-                      regions = get(f"/stats/locations/{code}?limit=6").get("stats", [])
+                      regions = get(f"/stats/locations/{code}?limit=12").get("stats", [])
                       entry["regions"] = [
-                          {"name": r.get("name"), "count": r.get("count", 0)}
+                          {"id": r.get("id"), "name": r.get("name"), "count": r.get("count", 0)}
                           for r in regions
                           if r.get("name") and r.get("name") != entry["name"]
                       ]

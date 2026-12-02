@@ -926,6 +926,8 @@ html[data-theme="dark"] .home-dw {
 
 .visitor-panel {
   width: min(92vw, 440px);
+  max-height: 90vh;
+  overflow-y: auto;
   padding: 1.5rem 1.6rem 1.2rem;
   border-radius: 18px;
   background: var(--global-card-bg-color);
@@ -1047,6 +1049,62 @@ html[data-theme="dark"] .home-dw {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--global-text-color-light);
+}
+
+.visitor-panel .vp-map {
+  position: relative;
+  margin: 0.2rem 0 0.7rem;
+  aspect-ratio: 1000 / 391.7;
+}
+
+.visitor-panel .vp-map img,
+.visitor-panel .vp-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+html[data-theme="dark"] .visitor-panel .vp-map img {
+  opacity: 0.35;
+}
+
+.visitor-panel .vp-dot {
+  fill: rgba(63, 125, 166, 0.45);
+  stroke: #3f7da6;
+  stroke-width: 2;
+  cursor: default;
+  transition: fill 0.2s ease;
+}
+
+html[data-theme="dark"] .visitor-panel .vp-dot {
+  fill: rgba(163, 198, 227, 0.45);
+  stroke: #a3c6e3;
+}
+
+.visitor-panel .vp-dot:hover {
+  fill: #5b6fd8;
+}
+
+.visitor-panel .vp-map-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.5rem;
+  border-radius: 6px;
+  background: var(--global-card-bg-color);
+  border: 1px solid var(--global-divider-color);
+  font-family: $font-mono;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.visitor-panel .vp-map-tip.show {
+  opacity: 1;
 }
 
 .visitor-panel .vp-geo-list {
