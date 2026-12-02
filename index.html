@@ -252,7 +252,7 @@
       dots.sort(function (a, b) { return b.n - a.n; }); // big dots first, so small ones stay on top
       svg.innerHTML = dots
         .map(function (o) {
-          var q = xy(o.p), r = 7 + 15 * Math.sqrt(o.n / max);
+          var q = xy(o.p), r = 4 + 9 * Math.sqrt(o.n / max);
           return (
             '<circle class="vp-dot" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + r.toFixed(1) +
             '" data-label="' + esc(o.label + ' · ' + o.n + (o.n === 1 ? ' visitor' : ' visitors')) + '"></circle>'
