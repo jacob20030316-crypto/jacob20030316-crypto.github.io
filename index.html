@@ -112,7 +112,9 @@
         '</div>' +
         '<div class="vp-chart" aria-hidden="true"></div>' +
         '<div class="vp-axis"><span></span><span class="vp-hover">Last 30 days</span><span>Today</span></div>' +
-        '<div class="vp-geo"><div class="vp-geo-head">Where visitors are from</div><ul class="vp-geo-list"><li class="vp-geo-empty">Loading…</li></ul><div class="vp-geo-note"></div></div>' +
+        '<div class="vp-geo"><div class="vp-geo-head">Where visitors are from</div>' +
+        '<div class="vp-map"><img src="/assets/img/world-land.svg" alt="" loading="lazy"><svg class="vp-dots" viewBox="0 0 1000 391.7" preserveAspectRatio="none"></svg><span class="vp-map-tip"></span></div>' +
+        '<ul class="vp-geo-list"><li class="vp-geo-empty">Loading…</li></ul><div class="vp-geo-note"></div></div>' +
         '</div>';
       document.body.appendChild(box);
       box.addEventListener('click', function (e) {
@@ -228,17 +230,66 @@
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
       });
     }
+    // One dot per US state / China province when known, otherwise one per country (dot area ~ visitors)
+    function drawDots(countries, geo) {
+      var svg = box.querySelector('.vp-dots'), tip = box.querySelector('.vp-map-tip');
+      var P = geo.projection, dots = [];
+      function xy(p) {
+        return [((p[0] + 180) / 360) * P.width, ((P.latTop - p[1]) / (P.latTop - P.latBottom)) * P.height];
+      }
+      countries.forEach(function (c) {
+        var left = c.count;
+        (c.regions || []).forEach(function (r) {
+          var p = geo.regions[r.id] || geo.regions[c.code + '|' + String(r.name || '').toLowerCase()];
+          if (!p) return;
+          dots.push({ p: p, n: r.count, label: r.name + ', ' + c.name });
+          left -= r.count;
+        });
+        var cp = geo.countries[c.code];
+        if (cp && left > 0) dots.push({ p: cp, n: left, label: c.name });
+      });
+      var max = Math.max.apply(null, dots.map(function (o) { return o.n; }).concat([1]));
+      dots.sort(function (a, b) { return b.n - a.n; }); // big dots first, so small ones stay on top
+      svg.innerHTML = dots
+        .map(function (o) {
+          var q = xy(o.p), r = 7 + 15 * Math.sqrt(o.n / max);
+          return (
+            '<circle class="vp-dot" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + r.toFixed(1) +
+            '" data-label="' + esc(o.label + ' · ' + o.n + (o.n === 1 ? ' visitor' : ' visitors')) + '"></circle>'
+          );
+        })
+        .join('');
+      svg.addEventListener('mouseover', function (e) {
+        var t = e.target.closest && e.target.closest('.vp-dot');
+        if (!t) return;
+        tip.textContent = t.getAttribute('data-label');
+        tip.classList.add('show');
+      });
+      svg.addEventListener('mouseleave', function () {
+        tip.classList.remove('show');
+      });
+    }
+
     var geoLoaded = false;
     function loadGeo() {
       if (geoLoaded) return;
       geoLoaded = true;
       var list = box.querySelector('.vp-geo-list'), note = box.querySelector('.vp-geo-note');
-      fetch('/assets/json/visitor-stats.json?t=' + Date.now())
-        .then(function (r) {
+      function getJSON(u) {
+        return fetch(u).then(function (r) {
           if (!r.ok) throw new Error(r.status);
           return r.json();
+        });
+      }
+      Promise.all([
+        getJSON('/assets/json/visitor-stats.json?t=' + Date.now()),
+        getJSON('/assets/json/geo-points.json').catch(function () {
+          return null;
         })
-        .then(function (d) {
+      ])
+        .then(function (res) {
+          var d = res[0];
+          if (res[1]) drawDots(d.countries || [], res[1]);
           var rows = (d.countries || []).slice(0, 6);
           if (!rows.length) {
             list.innerHTML = '<li class="vp-geo-empty">No location data yet</li>';
