@@ -1,6 +1,26 @@
 {
- "updated": "2026-12-04T19:23+00:00",
+ "updated": "2026-12-04T19:30+00:00",
  "since": "2026-12-04",
  "source": "ipinfo",
- "countries": []
+ "countries": [
+  {
+   "code": "US",
+   "count": 1,
+   "regions": [
+    {
+     "name": "Illinois",
+     "count": 1
+    }
+   ],
+   "cities": [
+    {
+     "name": "Champaign",
+     "region": "Illinois",
+     "lat": 40.12,
+     "lon": -88.24,
+     "count": 1
+    }
+   ]
+  }
+ ]
 }
