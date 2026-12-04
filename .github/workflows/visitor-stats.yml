@@ -40,16 +40,32 @@ jobs:
           since = os.environ["SINCE"]
           end = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
 
-          def get(path):
+          import time
+
+          def get(path, tries=3):
               req = urllib.request.Request(
                   f"{base}{path}{'&' if '?' in path else '?'}start={since}&end={end}",
                   headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
               )
-              with urllib.request.urlopen(req, timeout=30) as r:
-                  return json.load(r)
+              for i in range(tries):
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as r:
+                          return json.load(r)
+                  except Exception as e:
+                      if i == tries - 1:
+                          raise
+                      print(f"retrying {path}: {e}")
+                      time.sleep(10 * (i + 1))
+
+          try:
+              rows = get("/stats/locations?limit=20").get("stats", [])
+          except Exception as e:
+              # GoatCounter hiccup: keep the last published data instead of failing the run
+              print(f"GoatCounter unavailable, keeping previous data: {e}")
+              raise SystemExit(0)
 
           countries = []
-          for row in get("/stats/locations?limit=20").get("stats", []):
+          for row in rows:
               code = (row.get("id") or "").upper()
               entry = {"code": code, "name": row.get("name") or "Unknown", "count": row.get("count", 0), "regions": []}
               if code:
