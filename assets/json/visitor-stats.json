@@ -1,33 +1,6 @@
 {
- "updated": "2026-12-04T18:34+00:00",
- "since": "2026-12-02",
- "countries": [
-  {
-   "code": "US",
-   "name": "United States",
-   "count": 10,
-   "regions": [
-    {
-     "id": null,
-     "name": "Florida",
-     "count": 5
-    },
-    {
-     "id": null,
-     "name": "Georgia",
-     "count": 2
-    },
-    {
-     "id": null,
-     "name": "Massachusetts",
-     "count": 2
-    },
-    {
-     "id": null,
-     "name": "Michigan",
-     "count": 1
-    }
-   ]
-  }
- ]
+ "updated": "2026-12-04T19:23+00:00",
+ "since": "2026-12-04",
+ "source": "ipinfo",
+ "countries": []
 }
