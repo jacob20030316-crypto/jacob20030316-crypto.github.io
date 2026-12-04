@@ -76,6 +76,36 @@
           })
           .catch(function () {});
       }
+      // Location: once a day per browser, look up city-level location with ipinfo and record it
+      // as a GoatCounter event "geo|CC|Region|City|lat,lon" (GoatCounter's own GeoIP misplaces
+      // some networks, e.g. campus ISPs). visitor-stats.yml aggregates these events for the map.
+      if (store('dw-geo-day') !== today) {
+        fetch('https://ipinfo.io/json')
+          .then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.json();
+          })
+          .then(function (g) {
+            if (!g || !g.country) return;
+            var ll = String(g.loc || '').split(',').map(function (v) {
+              return (Math.round(parseFloat(v) * 100) / 100).toString();
+            });
+            var clean = function (t) {
+              return String(t || '').replace(/[|\/]/g, ' ').trim();
+            };
+            var path = ['geo', clean(g.country), clean(g.region), clean(g.city), ll.length === 2 && ll[0] !== 'NaN' ? ll.join(',') : ''].join('|');
+            var tries = 0;
+            (function send() {
+              if (window.goatcounter && window.goatcounter.count) {
+                window.goatcounter.count({ path: path, title: 'visitor location', event: true });
+                store('dw-geo-day', today);
+              } else if (tries++ < 20) {
+                setTimeout(send, 500);
+              }
+            })();
+          })
+          .catch(function () {});
+      }
     }
 
     // ---- Read counts -----------------------------------------------------
@@ -230,7 +260,20 @@
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
       });
     }
-    // One dot per US state / China province when known, otherwise one per country (dot area ~ visitors)
+    var regionNames = null;
+    try {
+      regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+    } catch (e) {}
+    function countryName(c) {
+      if (c.name) return c.name;
+      try {
+        return (regionNames && regionNames.of(c.code)) || c.code;
+      } catch (e) {
+        return c.code;
+      }
+    }
+
+    // One dot per city when coordinates are known, else per state/province or country (dot area ~ visitors)
     function drawDots(countries, geo) {
       var svg = box.querySelector('.vp-dots'), tip = box.querySelector('.vp-map-tip');
       var P = geo.projection, dots = [];
@@ -238,15 +281,30 @@
         return [((p[0] + 180) / 360) * P.width, ((P.latTop - p[1]) / (P.latTop - P.latBottom)) * P.height];
       }
       countries.forEach(function (c) {
+        var name = countryName(c);
+        var cities = c.cities || [];
+        if (cities.length) {
+          cities.forEach(function (ct) {
+            var p =
+              ct.lat != null && ct.lon != null
+                ? [ct.lon, ct.lat]
+                : geo.regions[c.code + '|' + String(ct.region || '').toLowerCase()] || geo.countries[c.code];
+            if (!p) return;
+            var where = [ct.name, ct.region && ct.region !== ct.name ? ct.region : '', name].filter(Boolean).join(', ');
+            dots.push({ p: p, n: ct.count, label: where });
+          });
+          return;
+        }
+        // older data without cities: state/province centers, then the country center
         var left = c.count;
         (c.regions || []).forEach(function (r) {
           var p = geo.regions[r.id] || geo.regions[c.code + '|' + String(r.name || '').toLowerCase()];
           if (!p) return;
-          dots.push({ p: p, n: r.count, label: r.name + ', ' + c.name });
+          dots.push({ p: p, n: r.count, label: r.name + ', ' + name });
           left -= r.count;
         });
         var cp = geo.countries[c.code];
-        if (cp && left > 0) dots.push({ p: cp, n: left, label: c.name });
+        if (cp && left > 0) dots.push({ p: cp, n: left, label: name });
       });
       dots.sort(function (a, b) { return b.n - a.n; }); // big dots first, so small ones stay on top
       svg.innerHTML = dots
@@ -296,9 +354,10 @@
             var max = Math.max.apply(null, rows.map(function (c) { return c.count; })) || 1;
             list.innerHTML = rows
               .map(function (c) {
-                var regions = (c.regions || []).slice(0, 3).map(function (r) { return esc(r.name) + ' ' + r.count; }).join(' · ');
+                var places = (c.cities && c.cities.length ? c.cities : c.regions || []).slice(0, 3);
+                var regions = places.map(function (r) { return esc(r.name) + ' ' + r.count; }).join(' · ');
                 return (
-                  '<li><span class="vp-flag">' + flag(c.code) + '</span><span class="vp-geo-name">' + esc(c.name) +
+                  '<li><span class="vp-flag">' + flag(c.code) + '</span><span class="vp-geo-name">' + esc(countryName(c)) +
                   (regions ? '<small>' + regions + '</small>' : '') + '</span>' +
                   '<span class="vp-geo-bar"><i style="width:' + Math.max(6, (c.count / max) * 100) + '%"></i></span>' +
                   '<span class="vp-geo-count">' + c.count + '</span></li>'
@@ -307,7 +366,7 @@
               .join('');
           }
           var since = new Date(d.since + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-          note.textContent = 'Since ' + since + ' · updated hourly';
+          note.textContent = 'Since ' + since + ' · updated every 30 min';
         })
         .catch(function () {
           list.innerHTML = '<li class="vp-geo-empty">No location data yet</li>';
