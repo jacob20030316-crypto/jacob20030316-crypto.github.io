@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-02T23:19+00:00",
+ "updated": "2026-12-04T11:15+00:00",
  "since": "2026-12-02",
  "countries": [
   {
    "code": "US",
    "name": "United States",
-   "count": 7,
+   "count": 9,
    "regions": [
     {
      "id": null,
      "name": "Florida",
-     "count": 3
+     "count": 4
     },
     {
      "id": null,
@@ -20,7 +20,7 @@
     {
      "id": null,
      "name": "Massachusetts",
-     "count": 1
+     "count": 2
     },
     {
      "id": null,
