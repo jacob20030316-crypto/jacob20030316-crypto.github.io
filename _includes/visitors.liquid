@@ -3,11 +3,10 @@
   - Each browser is counted once per day (key "day-YYYY-MM-DD", Champaign time)
     and once ever (key "total-visitors"). Only the live domain is counted.
   - The eye button in the navbar opens a panel with the total, today's count,
-    the last 30 days, and visitor locations. Locations come from GoatCounter
-    (jacobwebsite.goatcounter.com): .github/workflows/visitor-stats.yml
-    writes them hourly to /assets/json/visitor-stats.json. Finished days are cached in localStorage, and the
-    first load is split into two batches to stay under Abacus's limit of
-    30 requests per 10 seconds per IP.
+    the last 30 days, and visitor locations. Locations are city-level rows in
+    Supabase (see SB_URL below), read live through visitor_cities().
+  - Finished days are cached in localStorage, and the first load is split into
+    two batches to stay under Abacus's limit of 30 requests per 10 seconds per IP.
 {% endcomment %}
 <script>
   (function () {
@@ -16,6 +15,11 @@
     var LIVE_HOST = 'jacob20030316-crypto.github.io';
     var TZ = 'America/Chicago';
     var DAYS = 30;
+    // Visitor locations live in Supabase (table visit_locations, city level only: no IP, time or device).
+    // The publishable key can only insert rows and call visitor_cities(), which returns per-city totals.
+    var SB_URL = 'https://ieayqullomkiwblwgsws.supabase.co';
+    var SB_KEY = 'sb_publishable_PIyF_QmEaDWvPbNtKtYn7A_zdI-B272';
+    var GEO_SINCE = '2026-12-04';
 
     function dayKey(date) {
       // en-CA formats as YYYY-MM-DD
@@ -47,33 +51,40 @@
           })
           .catch(function () {});
       }
-      // Location: once a day per browser, look up city-level location with ipinfo and record it
-      // as a GoatCounter event "geo|CC|Region|City|lat,lon" (GoatCounter's own GeoIP misplaces
-      // some networks, e.g. campus ISPs). visitor-stats.yml aggregates these events for the map.
+      // Location: once a day per browser, look up the city with ipinfo (ipapi.co as a fallback)
+      // and add one city-level row to Supabase. Nothing else about the visitor is sent or stored.
       if (store('dw-geo-day') !== today) {
-        fetch('https://ipinfo.io/json')
-          .then(function (r) {
+        var getJSON = function (u) {
+          return fetch(u).then(function (r) {
             if (!r.ok) throw new Error(r.status);
             return r.json();
-          })
+          });
+        };
+        var round2 = function (v) {
+          var n = parseFloat(v);
+          return isFinite(n) ? Math.round(n * 100) / 100 : null;
+        };
+        getJSON('https://ipinfo.io/json')
           .then(function (g) {
-            if (!g || !g.country) return;
-            var ll = String(g.loc || '').split(',').map(function (v) {
-              return (Math.round(parseFloat(v) * 100) / 100).toString();
+            var ll = String(g.loc || '').split(',');
+            return { country: g.country, region: g.region, city: g.city, lat: round2(ll[0]), lon: round2(ll[1]) };
+          })
+          .catch(function () {
+            return getJSON('https://ipapi.co/json/').then(function (g) {
+              return { country: g.country_code, region: g.region, city: g.city, lat: round2(g.latitude), lon: round2(g.longitude) };
             });
-            var clean = function (t) {
-              return String(t || '').replace(/[|\/]/g, ' ').trim();
-            };
-            var path = ['geo', clean(g.country), clean(g.region), clean(g.city), ll.length === 2 && ll[0] !== 'NaN' ? ll.join(',') : ''].join('|');
-            var tries = 0;
-            (function send() {
-              if (window.goatcounter && window.goatcounter.count) {
-                window.goatcounter.count({ path: path, title: 'visitor location', event: true });
-                store('dw-geo-day', today);
-              } else if (tries++ < 20) {
-                setTimeout(send, 500);
-              }
-            })();
+          })
+          .then(function (loc) {
+            if (!loc || !/^[A-Z]{2}$/.test(String(loc.country || ''))) return;
+            loc.region = loc.region ? String(loc.region).slice(0, 80) : null;
+            loc.city = loc.city ? String(loc.city).slice(0, 80) : null;
+            return fetch(SB_URL + '/rest/v1/visit_locations', {
+              method: 'POST',
+              headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+              body: JSON.stringify(loc)
+            }).then(function (r) {
+              if (r.ok) store('dw-geo-day', today);
+            });
           })
           .catch(function () {});
       }
@@ -221,7 +232,7 @@
         });
     }
 
-    // ---- Visitor locations (GoatCounter, refreshed hourly into visitor-stats.json) ----
+    // ---- Visitor locations (Supabase city totals, drawn on the panel map) ----
     function flag(code) {
       if (!/^[A-Z]{2}$/.test(code)) return '🌐';
       return String.fromCodePoint(0x1f1e6 + code.charCodeAt(0) - 65, 0x1f1e6 + code.charCodeAt(1) - 65);
@@ -298,6 +309,28 @@
       });
     }
 
+    // [{country, region, city, lat, lon, visitors}] -> {countries: [{code, count, regions, cities}]}
+    function citiesToCountries(rows) {
+      var by = {};
+      (rows || []).forEach(function (r) {
+        var c = (by[r.country] = by[r.country] || { code: r.country, count: 0, regions: {}, cities: [] });
+        var n = Number(r.visitors) || 0;
+        c.count += n;
+        if (r.region) c.regions[r.region] = (c.regions[r.region] || 0) + n;
+        c.cities.push({ name: r.city || r.region || r.country, region: r.region, lat: r.lat == null ? null : Number(r.lat), lon: r.lon == null ? null : Number(r.lon), count: n });
+      });
+      var countries = Object.keys(by).map(function (k) {
+        var c = by[k];
+        c.regions = Object.keys(c.regions).map(function (name) {
+          return { name: name, count: c.regions[name] };
+        }).sort(function (a, b) { return b.count - a.count; });
+        c.cities.sort(function (a, b) { return b.count - a.count; });
+        return c;
+      });
+      countries.sort(function (a, b) { return b.count - a.count; });
+      return { countries: countries };
+    }
+
     var geoLoaded = false;
     function loadGeo() {
       if (geoLoaded) return;
@@ -310,7 +343,16 @@
         });
       }
       Promise.all([
-        getJSON('{{ "/assets/json/visitor-stats.json" | relative_url }}?t=' + Date.now()),
+        fetch(SB_URL + '/rest/v1/rpc/visitor_cities', {
+          method: 'POST',
+          headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+          body: '{}'
+        })
+          .then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.json();
+          })
+          .then(citiesToCountries),
         getJSON('{{ "/assets/json/geo-points.json" | relative_url }}').catch(function () {
           return null;
         })
@@ -336,8 +378,8 @@
               })
               .join('');
           }
-          var since = new Date(d.since + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-          note.textContent = 'Since ' + since + ' · updated every 30 min';
+          var since = new Date(GEO_SINCE + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+          note.textContent = 'Since ' + since + ' · live';
         })
         .catch(function () {
           list.innerHTML = '<li class="vp-geo-empty">No location data yet</li>';

@@ -110,5 +110,3 @@ jobs:
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: _site
-          # visitor-stats.json is written hourly by visitor-stats.yml; keep it across deploys
-          clean-exclude: assets/json/visitor-stats.json
