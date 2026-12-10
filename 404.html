@@ -64,8 +64,29 @@
     }
     var today = dayKey(new Date());
 
+    // ---- Owner opt-out: open the site once with ?notme on each of your own browsers ----
+    // to stop counting them (visitor totals and map); ?countme turns counting back on.
+    var qs = location.search;
+    if (/[?&]notme\b/.test(qs) || /[?&]countme\b/.test(qs)) {
+      var skip = /[?&]notme\b/.test(qs);
+      store('dw-owner', skip ? '1' : '0');
+      var note = document.createElement('div');
+      note.className = 'owner-note';
+      note.textContent = skip ? 'This browser is no longer counted in visitor stats' : 'This browser is counted again';
+      document.addEventListener('DOMContentLoaded', function () {
+        document.body.appendChild(note);
+        setTimeout(function () {
+          note.remove();
+        }, 4000);
+      });
+      try {
+        history.replaceState(null, '', location.pathname + location.hash);
+      } catch (e) {}
+    }
+    var isOwner = store('dw-owner') === '1';
+
     // ---- Count this visit ------------------------------------------------
-    if (location.hostname === LIVE_HOST) {
+    if (location.hostname === LIVE_HOST && !isOwner) {
       if (store('dw-visit-day') !== today) {
         fetch(API + '/hit/' + NS + '/day-' + today)
           .then(function (r) {
@@ -320,7 +341,7 @@
       dots.sort(function (a, b) { return b.n - a.n; }); // big dots first, so small ones stay on top
       svg.innerHTML = dots
         .map(function (o) {
-          var q = xy(o.p), r = 2.5 + 1.6 * Math.log2(1 + o.n); // log scale on the absolute count: 1 visitor is a small dot
+          var q = xy(o.p), r = 4; // same size for every place; hover shows the count
           return (
             '<circle class="vp-dot" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + r.toFixed(1) +
             '" data-label="' + esc(o.label + ' · ' + o.n + (o.n === 1 ? ' visitor' : ' visitors')) + '"></circle>'
