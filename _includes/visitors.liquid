@@ -352,7 +352,7 @@
       return { countries: countries };
     }
 
-    // List under the map: where each day's visitors came from (last 7 days, newest first).
+    // List under the map: where each day's visitors came from (last 3 days, newest first).
     // rows: [{day: 'YYYY-MM-DD', country, region, city, visitors}]
     function renderDays(rows, list, note) {
       var days = {}, order = [];
@@ -388,7 +388,7 @@
           return '<li><span class="vp-day">' + label + '</span><span class="vp-places">' + (places || '<span class="vp-none">no visitors located yet</span>') + '</span></li>';
         })
         .join('');
-      note.textContent = 'Map: all visitors · list: last 7 days';
+      note.textContent = 'Map: all visitors · list: last 3 days';
     }
 
     var geoLoaded = false;
@@ -416,7 +416,7 @@
         fetch(SB_URL + '/rest/v1/rpc/visitor_days', {
           method: 'POST',
           headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
-          body: '{}'
+          body: JSON.stringify({ days: 3 })
         })
           .then(function (r) {
             return r.ok ? r.json() : null;
