@@ -352,6 +352,45 @@
       return { countries: countries };
     }
 
+    // List under the map: where each day's visitors came from (last 7 days, newest first).
+    // rows: [{day: 'YYYY-MM-DD', country, region, city, visitors}]
+    function renderDays(rows, list, note) {
+      var days = {}, order = [];
+      rows.forEach(function (r) {
+        if (!days[r.day]) {
+          days[r.day] = [];
+          order.push(r.day);
+        }
+        days[r.day].push(r);
+      });
+      order.sort().reverse();
+      if (order[0] !== today) order.unshift(today);
+      var p = today.split('-');
+      var yesterday = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] - 1, 12)).toISOString().slice(0, 10);
+      list.classList.add('vp-days');
+      list.innerHTML = order
+        .map(function (day) {
+          var label =
+            day === today
+              ? 'Today'
+              : day === yesterday
+                ? 'Yesterday'
+                : new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+          var places = (days[day] || [])
+            .map(function (r) {
+              var where = [r.city, r.region && r.region !== r.city ? r.region : ''].filter(Boolean).join(', ') || countryName({ code: r.country });
+              return (
+                '<span class="vp-place"><span class="vp-flag">' + flag(r.country) + '</span>' + esc(where) +
+                (r.visitors > 1 ? '<i>×' + r.visitors + '</i>' : '') + '</span>'
+              );
+            })
+            .join('');
+          return '<li><span class="vp-day">' + label + '</span><span class="vp-places">' + (places || '<span class="vp-none">no visitors located yet</span>') + '</span></li>';
+        })
+        .join('');
+      note.textContent = 'Map: all visitors · list: last 7 days';
+    }
+
     var geoLoaded = false;
     function loadGeo() {
       if (geoLoaded) return;
@@ -374,13 +413,28 @@
             return r.json();
           })
           .then(citiesToCountries),
+        fetch(SB_URL + '/rest/v1/rpc/visitor_days', {
+          method: 'POST',
+          headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+          body: '{}'
+        })
+          .then(function (r) {
+            return r.ok ? r.json() : null;
+          })
+          .catch(function () {
+            return null;
+          }),
         getJSON('{{ "/assets/json/geo-points.json" | relative_url }}').catch(function () {
           return null;
         })
       ])
         .then(function (res) {
           var d = res[0];
-          if (res[1]) drawDots(d.countries || [], res[1]);
+          if (res[2]) drawDots(d.countries || [], res[2]);
+          if (Array.isArray(res[1])) {
+            renderDays(res[1], list, note);
+            return;
+          }
           var rows = (d.countries || []).slice(0, 6);
           if (!rows.length) {
             list.innerHTML = '<li class="vp-geo-empty">No location data yet</li>';
