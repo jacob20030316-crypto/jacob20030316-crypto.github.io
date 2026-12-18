@@ -24,7 +24,17 @@
   <!-- Entry bib key -->
   <div id="{{ entry.key }}" class="paper-main">
     <!-- Title -->
-    <div class="title" style="font-weight: 700;">{{ entry.title }}</div>
+    {% comment %} Local override: the title itself links to arXiv (no separate arXiv button). {% endcomment %}
+    <div class="title" style="font-weight: 700;">
+      {%- if entry.arxiv -%}
+        <a class="paper-title-link" href="https://arxiv.org/abs/{{ entry.arxiv }}">
+          {{- entry.title -}}
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span class="sr-only"> (arXiv)</span>
+        </a>
+      {%- else -%}
+        {{ entry.title }}
+      {%- endif -%}
+    </div>
     <!-- Author -->
     <div class="author">
       {% assign author_array_size = entry.author_array | size %}
@@ -182,7 +192,12 @@
       {% endif %}
       {%- comment -%} the badge already names the venue {%- endcomment -%}
       {%- unless entry.abbr -%}{{ periodical | strip }}{%- endunless -%}
-      {%- if entry.note -%}<span class="paper-note">{{ entry.note | strip }}</span>{%- endif -%}
+      {%- if entry.note -%}
+        {%- assign note_lower = entry.note | downcase -%}
+        <span class="paper-note{% if note_lower contains 'accepted' %} status-accepted{% elsif note_lower contains 'under review' %} status-review{% endif %}">
+          {{- entry.note | strip -}}
+        </span>
+      {%- endif -%}
     </div>
 
     <!-- Links/Buttons -->
@@ -194,9 +209,6 @@
       {% endif %}
       {% if entry.doi %}
         <a href="https://doi.org/{{ entry.doi }}" class="btn btn-sm z-depth-0" role="button">DOI</a>
-      {% endif %}
-      {% if entry.arxiv %}
-        <a href="http://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0" role="button">arXiv</a>
       {% endif %}
       {% if entry.hf %}
         <a href="https://huggingface.co/papers/{{ entry.hf }}" class="btn btn-sm z-depth-0" role="button">HF</a>

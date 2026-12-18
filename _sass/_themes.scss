@@ -623,9 +623,11 @@ html[data-theme="dark"] .home-dw {
   letter-spacing: 0;
 }
 
+/* status beside the venue badge: same size as the badge, told apart by word and color */
 .home-dw .paper-note {
   font-family: $font-mono;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 500;
   font-style: normal;
   color: var(--global-text-color-light);
 }
@@ -637,8 +639,50 @@ html[data-theme="dark"] .home-dw {
   height: 6px;
   margin-right: 0.4rem;
   border-radius: 50%;
-  background: #d39b2a;
+  background: currentColor;
   vertical-align: 1px;
+}
+
+.home-dw .paper-note.status-accepted {
+  color: #15803d;
+}
+
+.home-dw .paper-note.status-review {
+  color: #b45309;
+}
+
+html[data-theme="dark"] .home-dw .paper-note.status-accepted {
+  color: #4ade80;
+}
+
+html[data-theme="dark"] .home-dw .paper-note.status-review {
+  color: #fbbf24;
+}
+
+/* paper title links to arXiv: always-visible arrow, underline on hover / keyboard focus */
+.home-dw ol.bibliography .title a.paper-title-link {
+  color: var(--global-text-color);
+  text-decoration: none;
+}
+
+.home-dw ol.bibliography .title a.paper-title-link i {
+  margin-left: 0.4em;
+  font-size: 0.68em;
+  color: var(--global-theme-color);
+  vertical-align: 0.12em;
+}
+
+.home-dw ol.bibliography .title a.paper-title-link:hover,
+.home-dw ol.bibliography .title a.paper-title-link:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.home-dw ol.bibliography .title a.paper-title-link:focus-visible {
+  outline: 2px solid var(--global-theme-color);
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 
 .home-dw ol.bibliography .links {
